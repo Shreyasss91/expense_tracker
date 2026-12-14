@@ -44,7 +44,7 @@ export const DIGEST_SENT_KEY_PREFIX = "digest_sent:";
  * history surface, recorded under its own `digest_sent:whatsapp_feed:<key>`
  * namespace so it can never collide with the weekly/monthly WhatsApp digest.
  */
-export type DigestChannel = "telegram" | "whatsapp" | "whatsapp_feed";
+export type DigestChannel = "telegram" | "whatsapp" | "whatsapp_feed" | "email";
 
 export interface DigestSendRecord {
   channel: DigestChannel;
@@ -74,7 +74,9 @@ export async function getRecentDigestSends(): Promise<DigestSendRecord[]> {
         ? "telegram"
         : rest.startsWith("whatsapp:")
           ? "whatsapp"
-          : null;
+          : rest.startsWith("email:")
+            ? "email"
+            : null;
     if (!channel) continue;
     const periodKey = rest.slice(channel.length + 1);
     const existing = latest.get(channel);

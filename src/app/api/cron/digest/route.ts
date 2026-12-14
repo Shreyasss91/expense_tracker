@@ -5,6 +5,7 @@ import { format, isValid, parse } from "date-fns";
 import { digestPeriodForDate } from "@/lib/digest";
 import { sendTelegramDigestIdempotent } from "@/lib/telegram-digest";
 import { getWhatsAppDigestConfig, pingDigestReady } from "@/lib/whatsapp-digest";
+import { getEmailDigestConfig, sendMonthEndEmail } from "@/lib/email-digest";
 import { todayInIST } from "@/lib/dates";
 import { timingSafeStringEqual } from "@/lib/secure-compare";
 
@@ -72,13 +73,27 @@ export async function GET(request: Request) {
     const whatsapp =
       whatsappConfig.enabled && whatsappConfig.phone ? await pingDigestReady(period) : { ok: true as const, skipped: "whatsapp_not_configured" };
 
+    // Month-end only: the whole month's highlights + CSV to the Settings email.
+    // A failure here must not undo the digests already delivered above, so it
+    // is reported in the response instead of thrown.
+    let email: { ok: boolean; detail?: string } | { skipped: string } = { skipped: "not_month_end" };
+    if (period.kind === "monthly") {
+      const emailConfig = await getEmailDigestConfig();
+      if (!emailConfig.enabled) {
+        email = { skipped: "email_disabled" };
+      } else {
+        const result = await sendMonthEndEmail(period.start.slice(0, 7));
+        email = { ok: result.ok, detail: result.detail ?? result.error };
+      }
+    }
+
     // The dashboard banner ("digest ready — send on WhatsApp") derives from
     // today being a digest day, so the page should re-render after a send. The
     // send itself is already made; a refresh that fails must not mark the run
     // failed (see `refreshAfterWrite`).
     refreshAfterWrite(`digest cron sent for ${date}`, () => revalidatePath("/"));
 
-    return NextResponse.json({ ok: true, date, period, telegram, whatsapp });
+    return NextResponse.json({ ok: true, date, period, telegram, whatsapp, email });
   } catch (error) {
     console.error("Digest cron failed", error);
     return NextResponse.json({ ok: false, error: "Digest failed" }, { status: 500 });

@@ -14,6 +14,8 @@ import { TemplatesManager } from "@/components/settings/templates-manager";
 import { OfflineEntriesManager } from "@/components/settings/offline-entries-manager";
 import { PushSetup } from "@/components/pwa/push-setup";
 import { DigestSettingsCard } from "@/components/digest/digest-card";
+import { EmailDigestCard } from "@/components/digest/email-card";
+import { getEmailDigestConfig } from "@/lib/email-digest";
 import { getWhatsAppDigestConfig, getDigestDayContext } from "@/lib/whatsapp-digest";
 import { isFeedEnabled } from "@/lib/ledger-feed";
 import { formatSentAtLabel, getRecentDigestSends } from "@/lib/digest";
@@ -23,7 +25,7 @@ import type { CategoryOption, MemberOption } from "@/components/quick-add/types"
 export const metadata = { title: "Settings — Family Ledger" };
 
 export default async function SettingsPage() {
-  const [memberRows, categoryRows, templateRows, budgetRows, excludeBills, whatsappConfig, feedEnabled, digestToday, recentSends] = await Promise.all([
+  const [memberRows, categoryRows, templateRows, budgetRows, excludeBills, whatsappConfig, feedEnabled, digestToday, recentSends, emailConfig] = await Promise.all([
     getMembers(),
     getCategories(),
     getTemplates(),
@@ -33,6 +35,7 @@ export default async function SettingsPage() {
     isFeedEnabled(),
     getDigestDayContext(todayInIST()),
     getRecentDigestSends(),
+    getEmailDigestConfig(),
   ]);
   const telegramConfigured = Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
 
@@ -125,6 +128,19 @@ export default async function SettingsPage() {
           digestToday={digestToday ? { label: digestToday.period.label, waUrl: digestToday.waUrl } : null}
           lastSends={recentSends.map((s) => ({ channel: s.channel, label: s.label, sentAtLabel: formatSentAtLabel(s.sentAt) }))}
           months={months}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        id="email-digest"
+        title="Month-end email"
+        description="On the last day of the month at 10 PM, an email with the month's highlights arrives at the address below. The full expense list is attached as a CSV, in the app's import format. Sending uses Resend, so the server needs RESEND_API_KEY and BACKUP_EMAIL_FROM."
+      >
+        <EmailDigestCard
+          emailTo={emailConfig.to}
+          enabled={emailConfig.enabled}
+          fallbackTo={emailConfig.envTo}
+          ready={emailConfig.ready}
         />
       </SettingsSection>
 

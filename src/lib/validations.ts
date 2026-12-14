@@ -186,6 +186,12 @@ export const whatsAppDigestConfigSchema = z.object({
   enabled: z.boolean(),
 });
 
+/** Month-end email settings — recipient + automatic-send switch. */
+export const emailDigestConfigSchema = z.object({
+  email: z.string().trim().min(3).max(200).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Enter a valid email address"),
+  enabled: z.boolean(),
+});
+
 /** Manual digest send — channel + period; `month` only for a month-wise send. */
 export const sendDigestSchema = z.object({
   channel: z.enum(["telegram", "whatsapp"]),

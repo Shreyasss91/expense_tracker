@@ -2,12 +2,13 @@
 
 import { auth } from "@/auth";
 import { revalidatePath } from "@/lib/cache-refresh";
-import { todayInIST } from "@/lib/dates";
+import { previousMonthInIST, todayInIST } from "@/lib/dates";
 import { digestPeriodForDate, monthPeriod, monthToDatePeriod, normalizeWhatsAppPhone } from "@/lib/digest";
 import { setWhatsAppDigestConfig, getWhatsAppDigestConfig, buildWhatsAppDigestLink, recordWhatsAppDigestSent } from "@/lib/whatsapp-digest";
 import { sendTelegramDigest } from "@/lib/telegram-digest";
 import { setFeedEnabled as writeFeedEnabled } from "@/lib/ledger-feed";
-import { sendDigestSchema, setFeedEnabledSchema, whatsAppDigestConfigSchema } from "@/lib/validations";
+import { setEmailDigestConfig, sendMonthEndEmail } from "@/lib/email-digest";
+import { emailDigestConfigSchema, sendDigestSchema, setFeedEnabledSchema, whatsAppDigestConfigSchema } from "@/lib/validations";
 import { z } from "zod";
 
 /**
@@ -35,6 +36,36 @@ export async function saveWhatsAppDigest(raw: z.infer<typeof whatsAppDigestConfi
   revalidatePath("/settings");
   revalidatePath("/");
   return { ok: true as const, phone };
+}
+
+/**
+ * Save the month-end email recipient + its automatic-send switch.
+ * The address is only checked for shape here; the Resend keys stay env vars.
+ */
+export async function saveEmailDigest(raw: z.infer<typeof emailDigestConfigSchema>) {
+  const session = await auth();
+  if (!session?.user) return { ok: false as const, error: "Unauthorized" };
+  const parsed = emailDigestConfigSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false as const, error: "Invalid email address" };
+
+  await setEmailDigestConfig(parsed.data.email, parsed.data.enabled);
+
+  revalidatePath("/settings");
+  return { ok: true as const, email: parsed.data.email };
+}
+
+/**
+ * Manual month-end email — always allowed (the user clicked send), and for the
+ * previous month by default. Not idempotent: force re-sends for the same month.
+ */
+export async function sendMonthEndEmailNow(month?: string) {
+  const session = await auth();
+  if (!session?.user) return { ok: false as const, error: "Unauthorized" };
+  const target = month ?? previousMonthInIST();
+  const result = await sendMonthEndEmail(target, { force: true });
+  if (!result.ok) return { ok: false as const, error: result.error ?? "Could not send email" };
+  revalidatePath("/settings");
+  return { ok: true as const, month: result.month, rows: result.rows ?? 0, to: result.to ?? "" };
 }
 
 /**

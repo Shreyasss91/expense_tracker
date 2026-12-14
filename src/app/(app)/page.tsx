@@ -57,7 +57,7 @@ const getDashboardData = unstable_cache(
     // extra round trip.
     const parentCategories = alias(categories, "parent_categories");
 
-    const [totalsTags, catRows, prevCatRows, trendRows, largestRows, budgetRows, uncatAgg, catMonthly, catRecord, catMonthMax] = await Promise.all([
+    const [totalsTags, catRows, prevCatRows, trendRows, largestRows, budgetRows, uncatAgg, catMonthly, catRecord, catMonthMax, ytdRows] = await Promise.all([
       // expense + all three expense tags in a single pass over the month
       db
         .select({
@@ -173,6 +173,13 @@ const getDashboardData = unstable_cache(
         .from(transactions)
         .where(and(gte(transactions.date, start), lte(transactions.date, end), sql`${transactions.categoryId} IS NOT NULL`))
         .groupBy(transactions.categoryId),
+      // Cumulative expense for the calendar year: 1 January → end of the
+      // selected month (June 2026 shows Jan–Jun 2026). Same rows the monthly
+      // total counts, just a wider window.
+      db
+        .select({ total: sql<string>`COALESCE(SUM(${transactions.amount}), 0)` })
+        .from(transactions)
+        .where(and(gte(transactions.date, `${monthKey.slice(0, 4)}-01-01`), lte(transactions.date, end))),
     ]);
 
     const totals = totalsTags[0];
@@ -271,6 +278,7 @@ const getDashboardData = unstable_cache(
 
     return {
       expensePaise,
+      ytdPaise: rupeesToPaise(ytdRows[0]?.total ?? "0"),
       billsPaise: rupeesToPaise(totals.recurring),
       billsCount: Number(totals.recurringCount),
       lifestylePaise: rupeesToPaise(totals.lifestyle),
@@ -375,6 +383,9 @@ export default async function DashboardPage({
       ? ((data.expensePaise - prevTrend.expensePaise) / prevTrend.expensePaise) * 100
       : null;
   const prevMonthLabel = format(addMonths(parse(`${monthKey}-01`, "yyyy-MM-dd", new Date()), -1), "MMM");
+  // Year-to-date range label: "Jan–Jun", or just "Jan" in January.
+  const monthShortLabel = format(parse(`${monthKey}-01`, "yyyy-MM-dd", new Date()), "MMM");
+  const ytdRangeLabel = monthShortLabel === "Jan" ? "Jan" : `Jan–${monthShortLabel}`;
 
   // UX pass — pacing context for the budget card. Computed on the server from
   // IST "today" (never new Date() on the client — §5.7) so hydration matches.
@@ -428,6 +439,12 @@ export default async function DashboardPage({
               {momDelta > 0 ? "▲" : momDelta < 0 ? "▼" : "—"} {Math.abs(momDelta).toFixed(0)}% vs {prevMonthLabel}
             </p>
           )}
+          {/* Owner request — cumulative expense since 1 January of the shown
+              month's year, up to and including that month. */}
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {monthKey.slice(0, 4)} so far ({ytdRangeLabel}):{" "}
+            <span className="font-medium tabular-nums text-foreground">{formatINR(data.ytdPaise)}</span>
+          </p>
           {data.largestSpend && (
             <Link
               href={`/transactions?month=${monthKey}${data.largestSpend.categoryId ? `&category=${data.largestSpend.categoryId}` : "&category=uncategorized"}&q=${encodeURIComponent(data.largestSpend.note ?? "")}`}

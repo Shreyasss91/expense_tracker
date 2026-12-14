@@ -41,7 +41,7 @@ interface DigestDayInfo {
 
 interface LastSend {
   /** Mirrors DigestSendRecord['channel'] (src/lib/digest.ts) — `whatsapp_feed` is the daily ledger-change feed. */
-  channel: "telegram" | "whatsapp" | "whatsapp_feed";
+  channel: "telegram" | "whatsapp" | "whatsapp_feed" | "email";
   /** Period label, e.g. "1–7 Sep" or "September 2026". */
   label: string;
   /** Pre-formatted IST time, e.g. "7 Sep, 9:41 PM". */
@@ -57,6 +57,7 @@ const CHANNEL_LABELS: Record<LastSend["channel"], string> = {
   telegram: "Telegram",
   whatsapp: "WhatsApp",
   whatsapp_feed: "WhatsApp feed",
+  email: "Email",
 };
 
 interface BaseProps {
