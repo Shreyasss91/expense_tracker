@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { format } from "date-fns";
 import { formatINR } from "@/lib/money";
 import { buildLedgerUrl } from "@/lib/ledger-url";
 
@@ -37,7 +38,7 @@ function TopList({ rows, emptyLabel }: { rows: TopExpenseRow[]; emptyLabel: stri
             className="flex items-center gap-2 text-xs transition-colors hover:text-foreground"
           >
             <span className="w-3 shrink-0 tabular-nums text-muted-foreground">{i + 1}.</span>
-            <span className="whitespace-normal">{row.categoryEmoji ? `${row.categoryEmoji} ` : ""}{row.note || row.categoryName || "Uncategorized"}</span>
+            <span className="whitespace-normal">{row.categoryEmoji ? `${row.categoryEmoji} ` : ""}{row.note || row.categoryName || "Uncategorized"} ({format(row.date, "dd MMM".toUpperCase())})</span>
             <span className="shrink-0 font-medium tabular-nums ml-2">{formatINR(row.amountPaise)}</span>
           </Link>
         </li>
