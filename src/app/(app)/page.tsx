@@ -25,6 +25,7 @@ import { CompareMatrix } from "@/components/dashboard/compare-matrix";
 import { TransactionsList } from "@/components/transactions/transactions-list";
 import { RecurringSuggestions } from "@/components/dashboard/recurring-suggestions";
 import { InsightsCard } from "@/components/dashboard/insights-card";
+import { TopExpenses } from "@/components/dashboard/top-expenses";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
@@ -57,7 +58,7 @@ const getDashboardData = unstable_cache(
     // extra round trip.
     const parentCategories = alias(categories, "parent_categories");
 
-    const [totalsTags, catRows, prevCatRows, trendRows, largestRows, budgetRows, uncatAgg, catMonthly, catRecord, catMonthMax, ytdRows] = await Promise.all([
+    const [totalsTags, catRows, prevCatRows, trendRows, largestRows, budgetRows, uncatAgg, catMonthly, catRecord, catMonthMax, ytdRows, topMonthRows, topYearRows] = await Promise.all([
       // expense + all three expense tags in a single pass over the month
       db
         .select({
@@ -180,6 +181,39 @@ const getDashboardData = unstable_cache(
         .select({ total: sql<string>`COALESCE(SUM(${transactions.amount}), 0)` })
         .from(transactions)
         .where(and(gte(transactions.date, `${monthKey.slice(0, 4)}-01-01`), lte(transactions.date, end))),
+      // Owner request — the three biggest single expenses this month. Amount
+      // first, then date, so equal amounts still come out in a stable order.
+      db
+        .select({
+          id: transactions.id,
+          amount: transactions.amount,
+          note: transactions.note,
+          date: transactions.date,
+          categoryId: categories.id,
+          categoryName: categories.name,
+          categoryEmoji: categories.emoji,
+        })
+        .from(transactions)
+        .leftJoin(categories, eq(transactions.categoryId, categories.id))
+        .where(range)
+        .orderBy(desc(transactions.amount), desc(transactions.date))
+        .limit(3),
+      // …and the three biggest over the same calendar-year window as `ytdRows`.
+      db
+        .select({
+          id: transactions.id,
+          amount: transactions.amount,
+          note: transactions.note,
+          date: transactions.date,
+          categoryId: categories.id,
+          categoryName: categories.name,
+          categoryEmoji: categories.emoji,
+        })
+        .from(transactions)
+        .leftJoin(categories, eq(transactions.categoryId, categories.id))
+        .where(and(gte(transactions.date, `${monthKey.slice(0, 4)}-01-01`), lte(transactions.date, end)))
+        .orderBy(desc(transactions.amount), desc(transactions.date))
+        .limit(3),
     ]);
 
     const totals = totalsTags[0];
@@ -276,9 +310,22 @@ const getDashboardData = unstable_cache(
       };
     });
 
+    // One shape for both top-3 lists, so the card renders them identically.
+    const toTopRow = (r: (typeof topMonthRows)[number]) => ({
+      id: r.id,
+      amountPaise: rupeesToPaise(r.amount),
+      note: r.note,
+      date: r.date,
+      categoryId: r.categoryId,
+      categoryName: r.categoryName,
+      categoryEmoji: r.categoryEmoji,
+    });
+
     return {
       expensePaise,
       ytdPaise: rupeesToPaise(ytdRows[0]?.total ?? "0"),
+      topMonth: topMonthRows.map(toTopRow),
+      topYear: topYearRows.map(toTopRow),
       billsPaise: rupeesToPaise(totals.recurring),
       billsCount: Number(totals.recurringCount),
       lifestylePaise: rupeesToPaise(totals.lifestyle),
@@ -456,6 +503,17 @@ export default async function DashboardPage({
               </span>
             </Link>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Owner request — top 3 single expenses this month, and for the calendar
+          year up to the end of this month. */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Top 3 expenses</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <TopExpenses monthRows={data.topMonth} yearRows={data.topYear} yearLabel={`${monthKey.slice(0, 4)} so far (${ytdRangeLabel})`} />
         </CardContent>
       </Card>
 
