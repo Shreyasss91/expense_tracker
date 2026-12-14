@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { format, parse } from "date-fns";
 import { formatINR } from "@/lib/money";
 import { buildLedgerUrl } from "@/lib/ledger-url";
 
@@ -13,11 +12,6 @@ export type TopExpenseRow = {
   categoryName: string | null;
   categoryEmoji: string | null;
 };
-
-/** "12 Mar" — the row's own date, so a year row still says when it happened. */
-function dateLabel(date: string): string {
-  return format(parse(date, "yyyy-MM-dd", new Date()), "d MMM");
-}
 
 /** Where the row opens: its own month, its category, and the note as the
  * search text — so the ledger lands on that entry rather than the whole month. */
@@ -40,14 +34,10 @@ function TopList({ rows, emptyLabel }: { rows: TopExpenseRow[]; emptyLabel: stri
         <li key={row.id}>
           <Link
             href={rowHref(row)}
-            className="flex flex-col sm:flex items-center gap-2 text-xs transition-colors hover:text-foreground"
+            className="flex items-center gap-2 text-xs transition-colors hover:text-foreground"
           >
             <span className="w-3 shrink-0 tabular-nums text-muted-foreground">{i + 1}.</span>
-            <span className="min-w-0 w-full sm:flex-1 whitespace-normal">
-              {row.categoryEmoji ? `${row.categoryEmoji} ` : ""}
-              {row.note || row.categoryName || "Uncategorized"}
-              <span className="ml-1 text-[10px] text-muted-foreground">{dateLabel(row.date)}</span>
-            </span>
+            <span className="whitespace-normal">{row.categoryEmoji ? `${row.categoryEmoji} ` : ""}{row.note || row.categoryName || "Uncategorized"}</span>
             <span className="shrink-0 font-medium tabular-nums">{formatINR(row.amountPaise)}</span>
           </Link>
         </li>
