@@ -34,16 +34,16 @@ function TopList({ rows, emptyLabel }: { rows: TopExpenseRow[]; emptyLabel: stri
   if (rows.length === 0) {
     return <p className="text-xs text-muted-foreground">{emptyLabel}</p>;
   }
-  return (
+    return (
     <ol className="space-y-1.5">
       {rows.map((row, i) => (
         <li key={row.id}>
           <Link
             href={rowHref(row)}
-            className="flex items-center gap-2 text-xs transition-colors hover:text-foreground"
+            className="flex flex-col sm:flex items-center gap-2 text-xs transition-colors hover:text-foreground"
           >
             <span className="w-3 shrink-0 tabular-nums text-muted-foreground">{i + 1}.</span>
-            <span className="min-w-0 flex-1 truncate">
+            <span className="min-w-0 w-full sm:flex-1 whitespace-normal">
               {row.categoryEmoji ? `${row.categoryEmoji} ` : ""}
               {row.note || row.categoryName || "Uncategorized"}
               <span className="ml-1 text-[10px] text-muted-foreground">{dateLabel(row.date)}</span>
@@ -51,8 +51,7 @@ function TopList({ rows, emptyLabel }: { rows: TopExpenseRow[]; emptyLabel: stri
             <span className="shrink-0 font-medium tabular-nums">{formatINR(row.amountPaise)}</span>
           </Link>
         </li>
-      ))}
-    </ol>
+      ))}</ol>
   );
 }
 
