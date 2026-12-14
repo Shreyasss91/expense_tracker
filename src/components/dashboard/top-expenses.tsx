@@ -2,6 +2,15 @@ import Link from "next/link";
 import { formatINR } from "@/lib/money";
 import { buildLedgerUrl } from "@/lib/ledger-url";
 
+/** Format YYYY-MM-DD to short form: 06 DEC */
+function shortDate(dateStr: string): string {
+  const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const parts = dateStr.split("-");
+  const day = parts[2] ?? "01";
+  const monthIdx = parseInt(parts[1] ?? "01", 10) - 1;
+  return `${day} ${months[monthIdx] ?? "JAN"}`;
+}
+
 /** One of the three biggest single entries for a period. `date` is YYYY-MM-DD. */
 export type TopExpenseRow = {
   id: string;
@@ -37,7 +46,7 @@ function TopList({ rows, emptyLabel }: { rows: TopExpenseRow[]; emptyLabel: stri
             className="flex items-center gap-2 text-xs transition-colors hover:text-foreground"
           >
             <span className="w-3 shrink-0 tabular-nums text-muted-foreground">{i + 1}.</span>
-            <span className="whitespace-normal">{row.categoryEmoji ? `${row.categoryEmoji} ` : ""}{row.note || row.categoryName || "Uncategorized"}</span>
+            <span className="whitespace-normal">{row.categoryEmoji ? `${row.categoryEmoji} ` : ""}{row.note || row.categoryName || "Uncategorized"} ({shortDate(row.date)})</span>
             <span className="shrink-0 font-medium tabular-nums ml-2">{formatINR(row.amountPaise)}</span>
           </Link>
         </li>
